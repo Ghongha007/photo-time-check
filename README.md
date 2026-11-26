@@ -11,8 +11,9 @@ The photo is read in your browser and not uploaded anywhere.
 [a photo with metadata](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=photo) ·
 [measuring on a straight-down image](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=measure) ·
 [a range of dates](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=range).
-The straight-down example is drawn from the real sun position at 08:30 on 10 August 2026 in Nairobi, so measuring it
-should give back that time.
+Each example shows a drawing of its input next to the result, so you can see why the result comes out as it does. The
+straight-down example is drawn from the real sun position at 08:30 on 10 August 2026 in Nairobi, so measuring it
+gives back that time.
 
 > **This tests a time; it doesn't prove one.** Metadata can be wrong, edited or removed, and most social media strip
 > it. A shadow check is only as good as the place, the date and your measurement of the shadow.

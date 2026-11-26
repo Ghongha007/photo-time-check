@@ -223,7 +223,7 @@
   }
 
   function run(e) {
-    if (e) { e.preventDefault(); $("exNote").hidden = true; }        // the user's own check: no longer the example
+    if (e) { e.preventDefault(); $("exBox").hidden = true; }        // the user's own check: no longer the example
     const { q, errs } = readForm();
     if (errs.length) { status("Please give " + errs.join("; ") + ".", "err"); return; }
     const day = S.analyseDay(q);
@@ -310,7 +310,7 @@
   // ---- charts (SVG strings; every text value is escaped)
   const C = { ink: "#1c2024", muted: "#6b7480", line: "#d5dae0", sun: "#d97706", fit: "#1f9d55", no: "#d03a3a", sky: "#eaf3fb", night: "#e9ecf0" };
   function dayChart(q, day, checks, zone) {
-    const W = 720, H = 300, L = 46, Rr = 16, T = 40, B = 46, w = W - L - Rr, h = H - T - B;
+    const W = 720, H = 316, L = 46, Rr = 16, T = 40, B = 62, w = W - L - Rr, h = H - T - B;
     const x = (m) => L + m / 1440 * w, y = (el) => T + (90 - Math.max(-12, Math.min(90, el))) / 102 * h;
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui,Segoe UI,sans-serif" role="img" aria-label="Sun height through the day, with the times that fit the shadow">`;
     s += `<rect width="${W}" height="${H}" fill="#fff"/><text x="${L}" y="22" font-size="15" font-weight="700" fill="${C.ink}">Sun height through the day · ${esc(longDate(q.date))}</text>`;
@@ -325,7 +325,8 @@
       s += `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${T + h}" stroke="${col}" stroke-width="2" stroke-dasharray="5 3"/>`;
       s += `<text x="${Math.min(L + w - 4, Math.max(L + 4, xx + 4))}" y="${T + 14 + i * 14}" font-size="11" fill="${col}" text-anchor="${xx > L + w * .75 ? "end" : "start"}">${esc(c.label)} ${hm(c.minute)}</text>`;
     });
-    s += `<text x="${L}" y="${H - 8}" font-size="11" fill="${C.muted}">Local time, ${esc(zone)}. Green: times that fit the shadow. ${q.place ? esc(q.place) + " · " : ""}${fmt(q.lat)}, ${fmt(q.lon)}. Made with photo-time-check.</text>`;
+    s += `<text x="${L}" y="${H - 22}" font-size="11" fill="${C.muted}">Local time, ${esc(zone)}. Green: times that fit the shadow.</text>`
+      + `<text x="${L}" y="${H - 8}" font-size="11" fill="${C.muted}">${q.place ? esc(q.place.slice(0, 70)) + " · " : ""}${fmt(q.lat)}, ${fmt(q.lon)} · Made with photo-time-check</text>`;
     return s + "</svg>";
   }
   // a range of dates: one row per day, green where the shadow fits
@@ -401,26 +402,27 @@
   const NAIROBI = { lat: "-1.2864", lon: "36.8172", tz: "+03:00" };
   const dataUrlFile = (url, name) => { const b = atob(url.split(",")[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new File([u], name, { type: "image/jpeg" }); };
   const EXAMPLES = {
-    direction: () => { fill({ ...NAIROBI, date: "2026-08-10", az: "250", tol: "6", claimed: "16:30", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("Example: typed-in numbers only (no image). A shadow measured at 250° in Nairobi, tested against a claimed 16:30.", "ok"); },
-    length: () => { fill({ lat: "51.5007", lon: "-0.1246", tz: "Europe/London", date: "2026-06-21", h: "1.8", len: "2.4", rtol: "2", claimed: "09:00", place: "London, UK (invented example)" }); run(); exampleNote("Example: typed-in numbers only (no image). A 1.8 m object casting a 2.4 m shadow in London on 21 June.", "ok"); },
-    range: () => { fill({ ...NAIROBI, date: "2026-08-01", date2: "2026-08-31", az: "250", tol: "6", claimed: "08:00", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("Example: typed-in numbers only (no image). The Nairobi shadow, tested on every day of August.", "ok"); },
+    direction: () => { fill({ ...NAIROBI, date: "2026-08-10", az: "250", tol: "6", claimed: "16:30", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("Example: typed-in numbers, no photo; the drawing shows what they mean. A shadow measured at 250° in Nairobi, tested against a claimed 16:30.", window.PTC_EXAMPLES.scenes.direction); },
+    length: () => { fill({ lat: "51.5007", lon: "-0.1246", tz: "Europe/London", date: "2026-06-21", h: "1.8", len: "2.4", rtol: "2", claimed: "09:00", place: "London, UK (invented example)" }); run(); exampleNote("Example: typed-in numbers, no photo; the drawing shows what they mean. A 1.8 m object casting a 2.4 m shadow in London on 21 June.", window.PTC_EXAMPLES.scenes.length); },
+    range: () => { fill({ ...NAIROBI, date: "2026-08-01", date2: "2026-08-31", az: "250", tol: "6", claimed: "08:00", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("Example: typed-in numbers, no photo; the drawing shows what they mean. The Nairobi shadow, tested on every day of August.", window.PTC_EXAMPLES.scenes.range); },
     photo: () => openFile(dataUrlFile(window.PTC_EXAMPLES.photo, "example-photo.jpg"), () => {
       useMeta(); fill({ az: "250", tol: "6", place: "Nairobi, Kenya (invented example)" }); run();
-      exampleNote("Example: an invented file says it was taken at 16:31, but a shadow measured at 250° says morning. The image and its metadata are in panel 1; the result is below.", "ok");
+      exampleNote("Example: an invented file says it was taken at 16:31, but a shadow measured at 250° says morning. The image and its metadata are in panel 1; the result is below.", window.PTC_EXAMPLES.photo);
       $("drop").scrollIntoView({ behavior: "smooth", block: "start" }); }),
     measure: () => setMeasureImage(window.PTC_EXAMPLES.topdown, "Example: an invented straight-down image (a drawing). The points are placed; redraw them to try it.", () => {
       const m = window.PTC_EXAMPLES.measure;
       mPts = { shadow: m.shadow.map((p) => p.slice()), ref: m.ref.map((p) => p.slice()) }; setMode(null);
       fill({ mBearing: m.bearing, mRefLen: m.refLen, mHeight: m.height }); mDraw(); mCompute(); $("mUse").click();
       fill({ ...NAIROBI, date: "2026-08-10", claimed: "08:30", place: "Nairobi, Kenya (invented example)" }); run();
-      exampleNote("Example: the shadow was measured on the invented straight-down image below; the result is under it.", "ok");
+      exampleNote("Example: the shadow was measured on the invented straight-down image below; the result is under it.", window.PTC_EXAMPLES.topdown);
       $("measure").scrollIntoView({ behavior: "smooth", block: "start" }); }),
   };
   // Clicking an example runs it in place. Reloading the page with ?demo=... would drop the access token a private
   // Hugging Face Space keeps in the address, so the links are only used when opened in a new tab.
-  function exampleNote(t) { status(t, "ok"); $("exNote").textContent = t; $("exNote").hidden = false; }
+  // the example's description, with a picture of its input, at the top of the result
+  function exampleNote(t, img) { status(t, "ok"); $("exNote").textContent = t; $("exImg").src = img; $("exBox").hidden = false; }
   function resetAll() {
-    $("exNote").hidden = true;
+    $("exBox").hidden = true;
     $("form").reset(); $("tol").value = 5; $("rtol").value = 2; $("where").value = "";
     ["mBearing", "mRefLen", "mHeight"].forEach((id) => ($(id).value = ""));
     fileTimes = []; meta = null; listFileTimes(); $("file").value = ""; $("mFile").value = "";
