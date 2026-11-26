@@ -87,3 +87,12 @@ input.wide { width: 100%; display: block; margin-top: 2px; }
 .tag.fit { background: var(--green); } .tag.nofit { background: var(--red); }
 @media (prefers-color-scheme: dark) { .tag { color: #0d1117; } }
 .link-label { flex: 1; min-width: 260px; font-size: .9rem; color: var(--muted); }
+#measure { margin-top: 18px; } #measure .warn { margin: 8px 0 12px; }
+.mrow button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .mrow button.on { color: #0d1117; } }
+.mstage { margin: 10px 0; } #mCanvas { display: block; max-width: 100%; border-radius: 6px; cursor: crosshair; touch-action: none; background: var(--bg); }
+.filebtn { position: relative; display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: .9rem; }
+.filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.filebtn:focus-within { outline: 2px solid var(--accent); }
+.mresult { font-weight: 600; }
+table.days { border-collapse: collapse; font-size: .88rem; margin-top: 6px; } table.days td { padding: 2px 12px 2px 0; border-bottom: 1px solid var(--line); }

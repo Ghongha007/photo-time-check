@@ -46,9 +46,11 @@
         </div>
         <div class="row">
           <label>Local date <input id="date" type="date" required></label>
+          <label>to (optional) <input id="date2" type="date" title="Test every date in a range, up to a year"></label>
           <label>Time zone <input id="tz" list="zones" placeholder="+03:00 or Africa/Nairobi" autocomplete="off" required></label>
         </div>
         <datalist id="zones"></datalist>
+        <p class="note">Not sure of the date? Give a second date to test every day in between (up to a year).</p>
         <label>Place name (optional, for the chart) <input id="place" class="wide" maxlength="80"></label>
       </fieldset>
       <fieldset>
@@ -78,6 +80,41 @@
         <a href="?demo" id="demoLink">Try an example</a></div>
       <p id="status" class="status" role="status"></p>
     </form>
+  </section>
+
+  <section class="panel" id="measure">
+    <h2>Measure a shadow on an image (optional)</h2>
+    <p class="warn"><b>Only for straight-down images</b>, where angles on the image are angles on the ground: map and
+      satellite-map views (usually corrected for this), or drone photos taken looking straight down. In an ordinary
+      photo taken from the side, a raw satellite or drone image taken at an angle, or a wide-angle lens, perspective
+      bends angles and lengths, so the direction comes out wrong; for those, match the scene to a map instead. The image
+      must not be mirrored or flipped: the reference line corrects rotation only.</p>
+    <div class="row">
+      <span class="note" id="mImgInfo">Uses the photo chosen above.</span>
+      <label class="filebtn">Use a different image <input type="file" id="mFile" accept="image/*"></label>
+    </div>
+    <div class="row mrow">
+      <button type="button" id="mShadow">1. Draw the shadow</button>
+      <button type="button" id="mRef">2. Draw a reference line</button>
+      <button type="button" id="mClear">Clear</button>
+    </div>
+    <p class="note" id="mHelp">Click points on the ground only: the foot of a vertical object, then the tip of its
+      shadow. Tall things lean in overhead images, so never click the object's top; for a building, use the ground
+      corner directly below the roof corner that casts the shadow's tip. Then draw a line along something you can also
+      find on a map (a road edge, a wall, a field boundary): click its start, then its end, and give its compass bearing
+      from start to end, read on the map.</p>
+    <div class="mstage"><canvas id="mCanvas" aria-label="The image to measure on. Click to place points."></canvas></div>
+    <div class="row">
+      <label>Reference line bearing <input id="mBearing" type="number" step="any" min="0" max="360"> ° (start → end, true north)</label>
+    </div>
+    <div class="row">
+      <label>Reference line length <input id="mRefLen" type="number" step="any" min="0"> m (optional, from the map)</label>
+      <label>Object height <input id="mHeight" type="number" step="any" min="0"> m (optional)</label>
+    </div>
+    <p class="note">For the sun's height: the object's height measured from the ground its shadow falls on, that ground
+      level, the shadow's tip cast by the object's top, and the same scale across the image.</p>
+    <p id="mResult" class="mresult" aria-live="polite"></p>
+    <div class="row"><button type="button" id="mUse" disabled>Use in the check</button></div>
   </section>
 
   <section id="out" hidden aria-live="polite">

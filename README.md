@@ -20,8 +20,18 @@ runs an invented example.
 2. **What the shadows say.** Give the place (coordinates or a Google Maps or OpenStreetMap link), the local date, the
    time zone (an offset like +03:00 or a name like Africa/Nairobi, which follows daylight saving), and a shadow you
    measured: its compass direction, the height of the object and the length of its shadow, or both. The page finds
-   every time of day that fits, within your margins.
-3. **The result.** The times that fit; for each time tested, whether it fits and by how far it misses; a chart of
+   every time of day that fits, within your margins. The page can't work out a time from the picture alone: the
+   place, the date and the shadow's real direction or length have to come from you (or from the file and a map).
+3. **Measure on an image (optional).** On a straight-down image (a satellite image, or a drone photo taken looking
+   straight down), click the base of a vertical object and the tip of its shadow, then draw a reference line along
+   something you can also find on a map, such as a road edge, and give its bearing from the map. The page turns that
+   into the shadow's compass direction, with a margin for click precision. Give the reference line's real length and
+   the object's height, and it also works out the shadow's length and the sun's height, with its own margin. It is
+   not for ordinary photos taken from the side, raw images taken at an angle, wide-angle lenses or mirrored images,
+   where angles on the image are not angles on the ground.
+4. **Not sure of the date?** Give a second date and every day in between is tested, up to a year. A chart shows the
+   times that fit on each day, and a claimed time is checked against every date: for example, "fits on 1–13 Aug".
+5. **The result.** The times that fit; for each time tested, whether it fits and by how far it misses; a chart of
    the sun's height through the day; and a compass with the sun's path and the measured shadow. Download the charts
    as a PNG, or copy a link that reruns the check with the same form inputs. The link holds whatever is in the form,
    including any position, date or time zone copied from the photo's metadata, but not the photo or the camera and GPS
@@ -34,6 +44,10 @@ runs an invented example.
   its shadow's length gives the sun's height (elevation). The maths is the same as the shadow diagram in
   [osint-visuals](https://github.com/Ghongha007/osint-visuals), and the tests check that both give the same sun
   positions (to a millionth of a degree, at 400 random places and times).
+- **Measuring on an image:** the angle between the shadow and the reference line on the screen is added to the
+  reference line's real bearing. This only holds when the image looks straight down, so that angles on the image are
+  angles on the ground. The margin assumes each click can be up to 2 screen pixels out; short lines give wide
+  margins. It doesn't include your uncertainty in reading the reference line's bearing on the map: add that.
 - **Time zones:** offsets are used as given. Zone names are looked up with the browser's own time zone database, so
   daylight saving is applied for the date.
 - **Metadata:** a small reader for the Exif block in JPEG, PNG and WebP files, written for this tool. It reads only
@@ -66,8 +80,8 @@ It is a static page with no libraries: open `index.html` through any local web s
 node --test tests/
 ```
 
-The tests compare the sun positions with the Python shadow-diagram script, check time zones and a daylight-saving
-day, check the times that fit a known example, and run the metadata reader on JPEG, PNG, WebP and big-endian files,
+The tests compare the sun positions with the Python shadow-diagram script, check time zones and clock-change days,
+check the times that fit a known example, date ranges, and the direction measured on a straight-down image, and run the metadata reader on JPEG, PNG, WebP and big-endian files,
 on a file with no metadata, on 3,000 randomly damaged or cut-short copies, and on a file with HTML hidden in its
 fields, which must be escaped for display. The test files contain invented metadata only.
 `build/` has the scripts that make them.

@@ -73,7 +73,7 @@
     const r = new FileReader();
     r.onload = () => {
       showMeta(E.readMeta(r.result), file.name);
-      const t = $("thumb"); if (/^image\//.test(file.type)) { t.src = URL.createObjectURL(file); t.hidden = false; } else t.hidden = true;
+      const t = $("thumb"); if (/^image\//.test(file.type)) { const u = URL.createObjectURL(file); t.src = u; t.hidden = false; setMeasureImage(u, "Uses the photo chosen above."); } else t.hidden = true;
     };
     r.onerror = () => status("Couldn't read this file.", "err");
     r.readAsArrayBuffer(file);
@@ -95,15 +95,95 @@
   }
   $("where").addEventListener("input", () => { const p = parseWhere($("where").value); if (p) { $("lat").value = p[0]; $("lon").value = p[1]; } });
 
+  // ---- measuring a shadow on a straight-down image
+  let mImg = null, mMode = null, mPts = { shadow: [], ref: [] }, mLast = null;
+  const mc = $("mCanvas"), mx = mc.getContext("2d");
+  function setMeasureImage(url, info) {
+    const im = new Image();
+    im.onload = () => { mImg = im; mPts = { shadow: [], ref: [] }; $("mImgInfo").textContent = info; setMode("shadow"); mDraw(); mCompute(); };
+    im.onerror = () => { $("mImgInfo").textContent = "Couldn't open that image."; };
+    im.src = url;
+  }
+  $("mFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) setMeasureImage(URL.createObjectURL(f), `Measuring on ${f.name}.`); });
+  function setMode(m) { mMode = m; $("mShadow").classList.toggle("on", m === "shadow"); $("mRef").classList.toggle("on", m === "ref"); }
+  $("mShadow").onclick = () => { setMode("shadow"); mPts.shadow = []; mDraw(); mCompute(); };
+  $("mRef").onclick = () => { setMode("ref"); mPts.ref = []; mDraw(); mCompute(); };
+  $("mClear").onclick = () => { mPts = { shadow: [], ref: [] }; setMode("shadow"); mDraw(); mCompute(); };
+  function mDraw() {
+    if (!mImg) { mc.width = 0; mc.height = 0; return; }
+    const k = Math.min(1, (mc.parentElement.clientWidth || 800) / mImg.naturalWidth);
+    mc.width = Math.round(mImg.naturalWidth * k); mc.height = Math.round(mImg.naturalHeight * k); mc.dataset.k = k;
+    mx.drawImage(mImg, 0, 0, mc.width, mc.height);
+    const line = (pts, col, label) => {
+      if (!pts.length) return;
+      mx.lineWidth = 3; mx.strokeStyle = col; mx.fillStyle = col;
+      const P = pts.map(([x, y]) => [x * k, y * k]);
+      for (const [x, y] of P) { mx.beginPath(); mx.arc(x, y, 5, 0, 7); mx.fill(); }
+      if (P.length < 2) return;
+      const [[x0, y0], [x1, y1]] = P, a = Math.atan2(y1 - y0, x1 - x0);
+      mx.beginPath(); mx.moveTo(x0, y0); mx.lineTo(x1, y1); mx.stroke();
+      mx.beginPath(); mx.moveTo(x1, y1); mx.lineTo(x1 - 14 * Math.cos(a - .4), y1 - 14 * Math.sin(a - .4)); mx.lineTo(x1 - 14 * Math.cos(a + .4), y1 - 14 * Math.sin(a + .4)); mx.closePath(); mx.fill();
+      mx.font = "600 14px system-ui, sans-serif"; mx.lineWidth = 4; mx.strokeStyle = "rgba(0,0,0,.7)";
+      mx.strokeText(label, (x0 + x1) / 2 + 8, (y0 + y1) / 2 - 8); mx.fillText(label, (x0 + x1) / 2 + 8, (y0 + y1) / 2 - 8);
+    };
+    line(mPts.shadow, "#ffb547", "shadow"); line(mPts.ref, "#4fc3f7", "reference");
+  }
+  mc.addEventListener("click", (e) => {
+    if (!mImg || !mMode) return;
+    const r = mc.getBoundingClientRect(), k = +mc.dataset.k, p = [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
+    const arr = mPts[mMode]; if (arr.length >= 2) arr.length = 0; arr.push(p);
+    if (mMode === "shadow" && arr.length === 2 && mPts.ref.length < 2) setMode("ref");
+    mDraw(); mCompute();
+  });
+  window.addEventListener("resize", mDraw);
+  ["mBearing", "mRefLen", "mHeight"].forEach((id) => $(id).addEventListener("input", mCompute));
+  function mCompute() {
+    mLast = null; $("mUse").disabled = true;
+    const need = [];
+    if (!mImg) need.push("choose an image");
+    if (mPts.shadow.length < 2) need.push("draw the shadow");
+    if (mPts.ref.length < 2) need.push("draw the reference line");
+    const b = $("mBearing").value.trim() === "" ? NaN : +$("mBearing").value;
+    if (!(b >= 0 && b <= 360)) need.push("give the reference line's bearing");
+    if (need.length) { $("mResult").textContent = need.length && mImg ? "To get a direction: " + need.join(", ") + "." : ""; return; }
+    const kScreen = mc.getBoundingClientRect().width / mImg.naturalWidth || 1, clickErr = 2 / kScreen;   // 2 screen pixels, in image pixels
+    const tooShort = ["shadow", "ref"].filter((k) => Math.hypot(mPts[k][1][0] - mPts[k][0][0], mPts[k][1][1] - mPts[k][0][1]) * kScreen < 15);
+    if (tooShort.length) { $("mResult").textContent = `The ${tooShort.map((k) => k === "ref" ? "reference line" : "shadow").join(" and ")} is too short to measure on screen. Pick a longer one, or zoom the page in.`; return; }
+    const m = S.measureOnImage(mPts.shadow, mPts.ref, b, clickErr), refLen = +$("mRefLen").value, height = +$("mHeight").value;
+    let t = `Shadow direction: ${fmt(m.az)}° ± ${m.margin}°. The margin covers clicks up to 2 screen pixels out; add your uncertainty in reading the map bearing, and widen it if the shadow's tip is unclear.`;
+    if (m.margin > 15) t += " That margin is wide: a longer shadow or reference line would narrow it.";
+    mLast = { az: m.az, margin: m.margin };
+    if (refLen > 0) {
+      const shadowM = m.shadowPx * refLen / m.refPx; mLast.shadowM = shadowM; t += ` Shadow length: about ${fmt(shadowM)} m.`;
+      if (height > 0) {
+        const el = Math.atan2(height, shadowM), rel = 2 * clickErr / m.shadowPx + 2 * clickErr / m.refPx;   // relative length error from the clicks
+        const elMargin = Math.max(2, Math.ceil(Math.sin(2 * el) / 2 * rel * 180 / Math.PI + 1));
+        mLast.height = height; mLast.elMargin = elMargin;
+        t += ` With an object ${fmt(height)} m tall, the sun was about ${fmt(el * 180 / Math.PI)}° ± ${elMargin}° high (widen this for any doubt about the map length or the object's height).`;
+      }
+    }
+    $("mResult").textContent = t; $("mUse").disabled = false;
+  }
+  $("mUse").onclick = () => {
+    if (!mLast) return;
+    $("az").value = +mLast.az.toFixed(1); $("tol").value = mLast.margin;
+    if (mLast.height && mLast.shadowM) { $("h").value = mLast.height; $("len").value = +mLast.shadowM.toFixed(2); $("rtol").value = mLast.elMargin; }
+    else { $("h").value = ""; $("len").value = ""; }
+    status("The measured shadow is in the check. Add the place, date and time zone if they're missing, then press Check.", "ok");
+    $("form").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   // ---- 2. the check
   function readForm() {
     const num = (id) => { const v = $(id).value.trim(); return v === "" ? null : +v; };
     const q = { lat: num("lat"), lon: num("lon"), date: $("date").value, tz: $("tz").value.trim(), shadowAz: num("az"),
       tolerance: num("tol"), h: num("h"), len: num("len"), ratioTolerance: num("rtol"), place: $("place").value.trim(),
-      claimed: $("claimed").value };
+      claimed: $("claimed").value, date2: $("date2").value === $("date").value ? "" : $("date2").value };
     const errs = [];
     if (q.lat === null || q.lon === null || Math.abs(q.lat) > 90 || Math.abs(q.lon) > 180) errs.push("a latitude (−90 to 90) and longitude (−180 to 180)");
     if (!/^\d{4}-\d\d-\d\d$/.test(q.date)) errs.push("the local date");
+    else if (q.date2 && (!/^\d{4}-\d\d-\d\d$/.test(q.date2) || S.daysBetween(q.date, q.date2) < 1 || S.daysBetween(q.date, q.date2) > 365))
+      errs.push("a second date after the first and no more than a year later (or leave it empty)");
     if (!q.tz || S.zoneOffset(q.tz, Date.now()) === null) errs.push("a time zone, as an offset like +03:00 or a name like Africa/Nairobi");
     if (q.shadowAz !== null && !(q.shadowAz >= 0 && q.shadowAz <= 360)) errs.push("a shadow direction between 0 and 360°");
     if ((q.h === null) !== (q.len === null) || (q.h !== null && !(q.h > 0 && q.len > 0))) errs.push("both the object's height and its shadow's length (more than 0)");
@@ -115,7 +195,7 @@
   }
 
   // Every tested time becomes a moment (UTC), then is shown as a local time in the chosen zone.
-  function timesToTest(q) {
+  function timesToTest(q, to) {
     const out = [], [Y, M, D] = q.date.split("-").map(Number);
     if (q.claimed) {
       const [h, m] = q.claimed.split(":").map(Number), st = S.localStatus(q.date, h * 60 + m, q.tz);
@@ -135,8 +215,8 @@
     for (const c of out) {
       const off = S.zoneOffset(q.tz, c.utcMs), l = new Date(c.utcMs + off * 60000);
       c.localDate = l.toISOString().slice(0, 10); c.minute = l.getUTCHours() * 60 + l.getUTCMinutes() + l.getUTCSeconds() / 60;
-      c.otherDay = c.localDate !== q.date;
-      if (c.otherDay) c.notes.push(`that is ${longDate(c.localDate)} in the chosen zone, not the date checked; it is tested against that day's sun and left off the chart`);
+      c.otherDay = c.localDate < q.date || c.localDate > (to || q.date);
+      if (c.otherDay) c.notes.push(`that is ${longDate(c.localDate)} in the chosen zone, outside the ${to ? "dates" : "date"} checked; it is tested against that day's sun and left off the chart`);
     }
     return out;
   }
@@ -147,8 +227,10 @@
     if (errs.length) { status("Please give " + errs.join("; ") + ".", "err"); return; }
     const day = S.analyseDay(q);
     if (!day) { status("Unknown time zone.", "err"); return; }
-    const checks = timesToTest(q).map((t) => ({ ...t, r: S.checkInstant(q, t.utcMs) }));
-    render(q, day, checks);
+    const range = q.date2 ? S.analyseRange(q, q.date, q.date2) : null;
+    const checks = timesToTest(q, q.date2).filter((t) => !(range && t.label === "Claimed time")).map((t) => ({ ...t, r: S.checkInstant(q, t.utcMs) }));
+    const claimed = range && q.claimed ? claimedDates(q, range) : null;
+    render(q, day, checks, range, claimed);
     const link = location.origin + location.pathname + "#" + encodeState(q);
     $("link").value = link;
     try { history.replaceState(null, "", "#" + encodeState(q)); } catch (_) { /* sandboxed frame: fine */ }
@@ -156,7 +238,7 @@
   }
   $("form").addEventListener("submit", run);
 
-  function render(q, day, checks) {
+  function render(q, day, checks, range, claimed) {
     const off0 = S.zoneOffset(q.tz, S.localToUtc(q.date, 12 * 60, q.tz));
     const zone = /^[+-]|^(utc|gmt|z)$/i.test(q.tz) ? offLabel(off0) : `${q.tz} (${offLabel(off0)} at noon)`;
     const measured = [q.shadowAz !== null ? `shadow pointing ${fmt(q.shadowAz)}° ± ${fmt(q.tolerance)}°` : "",
@@ -167,26 +249,54 @@
       : nFit === checks.length ? (checks.length === 1 ? "The tested time is consistent with the shadow" : "The tested times are consistent with the shadow")
       : nFit === 0 ? (checks.length === 1 ? "The tested time doesn't fit the shadow" : "None of the tested times fit the shadow")
       : "Some tested times don't fit the shadow";
-    let h = `<p class="v-title">${title}</p>`;
+    let h = `<p class="v-title">${range ? rangeTitle(q, range, claimed) + (checks.some((c) => !c.r.fits) ? "; a time from the file doesn't fit" : "") : title}</p>`;
+    if (range) h += rangeSummary(q, range, zone, claimed);
+    else {
     h += `<p>${day.windows.length ? `Times that fit: ${win} local time` : "No time on this date fits. Check the direction (from the object towards the shadow's tip), the date, the place and the margins."}
       on ${esc(longDate(q.date))}${q.place ? ` in ${esc(q.place)}` : ""} (${esc(zone)}), for a ${esc(measured)}.</p>`;
+    }
     if (checks.length) h += `<ul class="checks">${checks.map((c) => `<li><span class="tag ${c.r.fits ? "fit" : "nofit"}">${c.r.fits ? "FITS" : "DOESN'T FIT"}</span>
       <b>${esc(c.label)} ${hm(c.minute)}${c.otherDay ? ` on ${esc(longDate(c.localDate))}` : ""}</b>: ${explain(q, c.r)}${c.notes.length ? ` <span class="note">(${esc(c.notes.join("; "))})</span>` : ""}</li>`).join("")}</ul>`;
     const notes = [];
-    if (day.windows.some((w) => w.el1 < 3 || w.el2 < 3) || (q.elev !== null && q.elev < 5) || checks.some((c) => Math.abs(c.r.sunEl) < 3))
+    const days = range || [day];
+    if (days.some((d) => d.windows.some((w) => w.el1 < 3 || w.el2 < 3)) || (q.elev !== null && q.elev < 5) || checks.some((c) => Math.abs(c.r.sunEl) < 3))
       notes.push("The sun is within a few degrees of the horizon here, where refraction (ignored in the maths) shifts its apparent height and direction: treat results near sunrise and sunset as rough.");
-    if (q.elev === null && day.windows.some((w) => w.to - w.from > 120)) notes.push("Direction alone fits for a long time here. A height-to-shadow ratio, or a second shadow, would narrow it.");
-    if (q.shadowAz === null && day.windows.length === 2) notes.push("Shadow length alone usually fits two times of day, one before and one after solar noon; its direction would tell which.");
-    if (day.sunrise === null) notes.push("The sun doesn't rise on this date at this place.");
+    if (q.elev === null && days.some((d) => d.windows.some((w) => w.to - w.from > 120))) notes.push("Direction alone fits for a long time here. A height-to-shadow ratio, or a second shadow, would narrow it.");
+    if (q.shadowAz === null && days.some((d) => d.windows.length === 2)) notes.push("Shadow length alone usually fits two times of day, one before and one after solar noon; its direction would tell which.");
+    if (days.some((d) => d.sunrise === null)) notes.push(range ? "The sun doesn't rise on some of these dates at this place." : "The sun doesn't rise on this date at this place.");
     notes.push("A fit means the shadow is consistent with that time, not that the photo was taken then. A time that doesn't fit is strong evidence against it, if the place, date, time zone and measurement are right (true north, a vertical object on level ground, no lens or perspective distortion).");
     h += notes.map((n) => `<p class="note">${esc(n)}</p>`).join("");
     $("verdict").innerHTML = h;
-    $("verdict").className = "verdict " + (checks.some((c) => !c.r.fits) ? "tone-red" : day.windows.length ? "tone-green" : "tone-amber");
-    $("day").innerHTML = dayChart(q, day, checks, zone);
-    $("compass").innerHTML = compass(q, day, checks);
+    const claimFails = claimed && !claimed.length;
+    $("verdict").className = "verdict " + (checks.some((c) => !c.r.fits) || claimFails ? "tone-red" : (range ? range.some((d) => d.windows.length) : day.windows.length) ? "tone-green" : "tone-amber");
+    $("day").innerHTML = range ? heatChart(q, range, zone) : dayChart(q, day, checks, zone);
+    $("compass").innerHTML = compass(q, day, checks, range);
     $("out").hidden = false;
   }
   const fmt = (x) => (Math.round(x * 10) / 10).toString();
+  const shortDate = (d) => { const [, m, dd] = d.split("-").map(Number); return `${dd} ${MON[m - 1]}`; };
+  const runText = (runs) => runs.map(([a, b]) => a === b ? shortDate(a) : `${shortDate(a)}–${shortDate(b)}`).join(", ");
+  function claimedDates(q, range) {
+    const [h, m] = q.claimed.split(":").map(Number);
+    return range.filter((d) => { const r = S.checkTime({ ...q, date: d.date }, h * 60 + m); return r && r.fits; }).map((d) => d.date);
+  }
+  function rangeTitle(q, range, claimed) {
+    if (claimed) { const n = claimed.length; return n === 0 ? "The claimed time doesn't fit the shadow on any date tested" : n === range.length ? "The claimed time is consistent with the shadow on every date tested" : "The claimed time fits the shadow on some dates only"; }
+    return range.some((d) => d.windows.length) ? "Dates and times that fit the shadow" : "No date or time in this range fits the shadow";
+  }
+  function rangeSummary(q, range, zone, claimed) {
+    const fit = range.filter((d) => d.windows.length), measured = [q.shadowAz !== null ? `a shadow pointing ${fmt(q.shadowAz)}° ± ${fmt(q.tolerance)}°` : "",
+      q.elev !== null ? `a sun ${fmt(q.elev)}° ± ${fmt(q.ratioTolerance)}° high` : ""].filter(Boolean).join(" and ");
+    let h = `<p>Tested every day from ${esc(longDate(q.date))} to ${esc(longDate(q.date2))} (${range.length} days)${q.place ? ` in ${esc(q.place)}` : ""}, for ${esc(measured)}.
+      Some time fits on <b>${fit.length} of ${range.length} days</b>${fit.length && fit.length < range.length ? `: ${esc(runText(S.dateRuns(fit.map((d) => d.date))))}` : ""}.</p>`;
+    if (q.claimed) {
+      const ok = claimed, [hh, mm] = q.claimed.split(":").map(Number);
+      h += `<ul class="checks"><li><span class="tag ${ok.length ? "fit" : "nofit"}">${ok.length ? `FITS ON ${ok.length} OF ${range.length} DAYS` : "DOESN'T FIT"}</span>
+        <b>Claimed time ${hm(hh * 60 + mm)}</b>: ${ok.length ? `fits on ${esc(runText(S.dateRuns(ok)))}.` : "doesn't fit on any date in the range."}</li></ul>`;
+    }
+    h += `<details><summary>Times that fit, day by day (${esc(zone)})</summary><table class="days">${range.map((d) => `<tr><td>${esc(longDate(d.date))}</td><td>${d.windows.length ? d.windows.map((w) => `${hm(w.from)}–${hm(w.to)}`).join(", ") : "none"}</td></tr>`).join("")}</table></details>`;
+    return h;
+  }
   function explain(q, r) {
     if (r.sunEl <= S.HORIZON) return "the sun was below the horizon, so there were no sun shadows.";
     const low = r.sunEl <= 0 ? " The sun was right at the horizon, visible only because of refraction." : "";
@@ -217,11 +327,29 @@
     s += `<text x="${L}" y="${H - 8}" font-size="11" fill="${C.muted}">Local time, ${esc(zone)}. Green: times that fit the shadow. ${q.place ? esc(q.place) + " · " : ""}${fmt(q.lat)}, ${fmt(q.lon)}. Made with photo-time-check.</text>`;
     return s + "</svg>";
   }
-  function compass(q, day, checks) {
+  // a range of dates: one row per day, green where the shadow fits
+  function heatChart(q, range, zone) {
+    const n = range.length, W = 720, L = 70, Rr = 16, T = 40, rowH = Math.max(2, Math.min(16, 360 / n)), h = rowH * n, H = T + h + 48, w = W - L - Rr;
+    const x = (m) => L + m / 1440 * w;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui,Segoe UI,sans-serif" role="img" aria-label="Times that fit the shadow on each date tested">`;
+    s += `<rect width="${W}" height="${H}" fill="#fff"/><text x="${L}" y="22" font-size="15" font-weight="700" fill="${C.ink}">Times that fit, ${esc(q.date.slice(0, 4) === q.date2.slice(0, 4) ? shortDate(q.date) : longDate(q.date))} to ${esc(longDate(q.date2))}</text>`;
+    const every = Math.ceil(n / Math.floor(h / 14));
+    range.forEach((d, i) => {
+      const y = T + i * rowH;
+      if (d.sunrise !== null) s += `<rect x="${x(d.sunrise)}" y="${y}" width="${x(d.sunset + 1) - x(d.sunrise)}" height="${Math.max(1, rowH - (rowH > 4 ? 1 : 0))}" fill="${C.sky}"/>`;
+      for (const wd of d.windows) s += `<rect x="${x(wd.from)}" y="${y}" width="${Math.max(1.5, x(wd.to + 1) - x(wd.from))}" height="${Math.max(1, rowH - (rowH > 4 ? 1 : 0))}" fill="${C.fit}"/>`;
+      if (i % every === 0) s += `<text x="${L - 6}" y="${y + Math.min(rowH, 12) - 1}" text-anchor="end" font-size="10" fill="${C.muted}">${esc(shortDate(d.date))}</text>`;
+    });
+    for (let hr = 0; hr <= 24; hr += 3) s += `<line x1="${x(hr * 60)}" x2="${x(hr * 60)}" y1="${T}" y2="${T + h + 5}" stroke="${C.line}"/><text x="${x(hr * 60)}" y="${T + h + 18}" text-anchor="middle" font-size="11" fill="${C.muted}">${String(hr).padStart(2, "0")}:00</text>`;
+    if (q.claimed) { const [hh, mm] = q.claimed.split(":").map(Number), xx = x(hh * 60 + mm); s += `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${T + h}" stroke="${C.no}" stroke-width="2" stroke-dasharray="5 3"/><text x="${xx + 4}" y="${T - 4}" font-size="11" fill="${C.no}">Claimed ${hm(hh * 60 + mm)}</text>`; }
+    s += `<text x="${L}" y="${H - 8}" font-size="11" fill="${C.muted}">Local time, ${esc(zone)}. Green: fits the shadow. Pale blue: sun up. Made with photo-time-check.</text>`;
+    return s + "</svg>";
+  }
+  function compass(q, day, checks, range) {
     const W = 420, H = 300, cx = 210, cy = 150, R0 = 100;
     const pt = (az, r) => [cx + r * Math.sin(az * Math.PI / 180), cy - r * Math.cos(az * Math.PI / 180)];
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui,Segoe UI,sans-serif" role="img" aria-label="Compass: the sun's path and the measured shadow direction">`;
-    s += `<rect width="${W}" height="${H}" fill="#fff"/><text x="16" y="22" font-size="15" font-weight="700" fill="${C.ink}">Sun path and shadow direction</text>`;
+    s += `<rect width="${W}" height="${H}" fill="#fff"/><text x="16" y="22" font-size="15" font-weight="700" fill="${C.ink}">Sun path and shadow · ${esc(shortDate(q.date))}${range ? " (first date)" : ""}</text>`;
     for (const r of [R0, R0 * 2 / 3, R0 / 3]) s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${C.line}"/>`;
     [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([l, a]) => { const [px, py] = pt(a, R0 + 14); s += `<text x="${px}" y="${py + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="${C.muted}">${l}</text>`; });
     if (q.shadowAz !== null) {
@@ -245,8 +373,9 @@
   $("png").onclick = () => {
     const a = $("day").querySelector("svg"), b = $("compass").querySelector("svg"); if (!a || !b) return;
     const ser = (el) => new XMLSerializer().serializeToString(el);   // valid XML, whatever was typed into the form
-    const W = 720 + 420, H = 300, svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * 2}" height="${H * 2}" viewBox="0 0 ${W} ${H}" font-family="system-ui,Segoe UI,sans-serif">`
-      + `<g>${ser(a).replace("<svg ", '<svg x="0" width="720" height="300" ')}</g><g>${ser(b).replace("<svg ", '<svg x="720" width="420" height="300" ')}</g></svg>`;
+    const ha = a.viewBox.baseVal.height, hb = b.viewBox.baseVal.height, W = 720 + 420, H = Math.max(ha, hb);   // each chart at its own height
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * 2}" height="${H * 2}" viewBox="0 0 ${W} ${H}" font-family="system-ui,Segoe UI,sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>`
+      + `<g>${ser(a).replace("<svg ", `<svg x="0" width="720" height="${ha}" `)}</g><g>${ser(b).replace("<svg ", `<svg x="720" width="420" height="${hb}" `)}</g></svg>`;
     const img = new Image();
     img.onerror = () => status("Couldn't make the PNG in this browser.", "err");
     img.onload = () => {
@@ -257,7 +386,7 @@
   };
 
   // ---- link: the form inputs (never the photo, nor the camera and GPS times read from it) in the address after "#"
-  const KEYS = { lat: "lat", lon: "lon", date: "date", tz: "tz", az: "az", tol: "tol", h: "h", len: "len", rtol: "rtol", claimed: "t", place: "place" };
+  const KEYS = { lat: "lat", lon: "lon", date: "date", date2: "to", tz: "tz", az: "az", tol: "tol", h: "h", len: "len", rtol: "rtol", claimed: "t", place: "place" };
   function encodeState() { const p = new URLSearchParams(); for (const [id, k] of Object.entries(KEYS)) { const v = $(id).value.trim(); if (v) p.set(k, v); } return p.toString(); }
   function loadState(str) {
     const p = new URLSearchParams(str); let any = false;

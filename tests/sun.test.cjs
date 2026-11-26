@@ -58,3 +58,24 @@ test("the sun at the horizon counts as up (refraction)", () => {
   assert.ok(first.el1 < 0 && first.el1 > S.HORIZON, `window starts at ${first.el1}°`);
   assert.strictEqual(S.checkInstant(q, Date.UTC(2026, 7, 10, 1, 0)).fits, false);   // 04:00 local: night
 });
+
+test("date ranges", () => {
+  assert.strictEqual(S.addDays("2026-02-27", 2), "2026-03-01"); assert.strictEqual(S.daysBetween("2026-01-01", "2026-12-31"), 364);
+  assert.deepStrictEqual(S.dateRuns(["2026-08-01", "2026-08-02", "2026-08-05"]), [["2026-08-01", "2026-08-02"], ["2026-08-05", "2026-08-05"]]);
+  const q = { lat: -1.2864, lon: 36.8172, tz: "+03:00", shadowAz: 250, tolerance: 6, elev: null, ratioTolerance: 2 };
+  const r = S.analyseRange(q, "2026-08-08", "2026-08-12");
+  assert.strictEqual(r.length, 5);
+  const one = S.analyseDay({ ...q, date: "2026-08-10" });
+  assert.deepStrictEqual(r[2].windows, one.windows, "each day matches the single-day result");
+});
+
+test("measuring on a straight-down image", () => {
+  // reference line pointing straight up the image, known to run due east (90°): the image is rotated so east is up
+  const up = [[100, 200], [100, 100]];
+  assert.strictEqual(S.measureOnImage([[0, 0], [100, 0]], up, 90).az, 180);    // shadow to the image's right = south
+  assert.strictEqual(S.measureOnImage([[0, 0], [0, 100]], up, 90).az, 270);    // shadow down the image = west
+  assert.strictEqual(S.measureOnImage([[0, 0], [0, -100]], [[0, 0], [100, 0]], 0).az, 270);   // ref to the right is north: up = west
+  const m = S.measureOnImage([[0, 0], [400, 0]], [[0, 0], [0, -400]], 0);
+  assert.ok(m.margin >= 2 && m.margin <= 3, String(m.margin));
+  assert.ok(S.measureOnImage([[0, 0], [20, 0]], [[0, 0], [0, -20]], 0).margin > 20, "short lines give a wide margin");
+});
