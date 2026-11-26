@@ -11,7 +11,7 @@ The photo is read in your browser and not uploaded anywhere.
 [a photo with metadata](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=photo) ·
 [measuring on a straight-down image](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=measure) ·
 [a range of dates](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=range).
-Each example shows a drawing of its input next to the result, so you can see why the result comes out as it does. The
+Each example shows its input image above the result, and says which numbers were measured from it. The
 straight-down example is drawn from the real sun position at 08:30 on 10 August 2026 in Nairobi, so measuring it
 gives back that time.
 

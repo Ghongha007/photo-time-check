@@ -102,3 +102,4 @@ table.days { border-collapse: collapse; font-size: .88rem; margin-top: 6px; } ta
 .ex-box img { width: 100%; border-radius: 6px; display: block; } .ex-box p { margin: 0; }
 @media (max-width: 640px) { .ex-box { grid-template-columns: 1fr; } }
 .ex-box[hidden] { display: none; }
+.ex-title { font-weight: 700; margin: 0 0 4px !important; }

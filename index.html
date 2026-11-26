@@ -92,8 +92,9 @@
       bends angles and lengths, so the direction comes out wrong; for those, match the scene to a map instead. The image
       must not be mirrored or flipped: the reference line corrects rotation only.</p>
     <div class="row">
-      <span class="note" id="mImgInfo">Uses the photo chosen above.</span>
-      <label class="filebtn">Use a different image <input type="file" id="mFile" accept="image/*"></label>
+      <span class="note" id="mImgInfo">Choose a straight-down image.</span>
+      <label class="filebtn">Choose an image <input type="file" id="mFile" accept="image/*"></label>
+      <button type="button" id="mUsePhoto" disabled>Use the photo chosen above</button>
     </div>
     <div class="row mrow">
       <button type="button" id="mShadow">1. Draw the shadow</button>
@@ -122,8 +123,8 @@
   <section id="out" hidden aria-live="polite">
     <h2>Result</h2>
     <div id="exBox" class="ex-box" hidden>
-      <img id="exImg" alt="The example's input, drawn">
-      <p id="exNote" class="note"></p>
+      <img id="exImg" alt="The input image for this example (a drawing)">
+      <div><p class="ex-title">Input for this example</p><p id="exNote"></p></div>
     </div>
     <div id="verdict" class="verdict"></div>
     <div class="charts">

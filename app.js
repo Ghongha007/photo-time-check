@@ -73,7 +73,7 @@
     const r = new FileReader();
     r.onload = () => {
       showMeta(E.readMeta(r.result), file.name);
-      const t = $("thumb"); if (/^image\//.test(file.type)) { const u = URL.createObjectURL(file); t.src = u; t.hidden = false; setMeasureImage(u, "Uses the photo chosen above."); } else t.hidden = true;
+      const t = $("thumb"); if (/^image\//.test(file.type)) { const u = URL.createObjectURL(file); t.src = u; t.hidden = false; lastPhoto = u; $("mUsePhoto").disabled = false; } else t.hidden = true;
       if (onDone) onDone();
     };
     r.onerror = () => status("Couldn't read this file.", "err");
@@ -97,7 +97,7 @@
   $("where").addEventListener("input", () => { const p = parseWhere($("where").value); if (p) { $("lat").value = p[0]; $("lon").value = p[1]; } });
 
   // ---- measuring a shadow on a straight-down image
-  let mImg = null, mMode = null, mPts = { shadow: [], ref: [] }, mLast = null;
+  let mImg = null, mMode = null, mPts = { shadow: [], ref: [] }, mLast = null, lastPhoto = null;
   const mc = $("mCanvas"), mx = mc.getContext("2d");
   function setMeasureImage(url, info, onReady) {
     const im = new Image();
@@ -105,6 +105,8 @@
     im.onerror = () => { $("mImgInfo").textContent = "Couldn't open that image."; };
     im.src = url;
   }
+  // the photo from panel 1 only when asked: most photos are taken from the side and can't be measured here
+  $("mUsePhoto").onclick = () => { if (lastPhoto) setMeasureImage(lastPhoto, "Measuring on the photo chosen above. Only do this if it looks straight down."); };
   $("mFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) setMeasureImage(URL.createObjectURL(f), `Measuring on ${f.name}.`); });
   function setMode(m) { mMode = m; $("mShadow").classList.toggle("on", m === "shadow"); $("mRef").classList.toggle("on", m === "ref"); }
   $("mShadow").onclick = () => { setMode("shadow"); mPts.shadow = []; mDraw(); mCompute(); };
@@ -137,6 +139,7 @@
     mDraw(); mCompute();
   });
   window.addEventListener("resize", mDraw);
+  mDraw();                                        // no image yet: no empty box
   ["mBearing", "mRefLen", "mHeight"].forEach((id) => $(id).addEventListener("input", mCompute));
   function mCompute() {
     mLast = null; $("mUse").disabled = true;
@@ -402,19 +405,19 @@
   const NAIROBI = { lat: "-1.2864", lon: "36.8172", tz: "+03:00" };
   const dataUrlFile = (url, name) => { const b = atob(url.split(",")[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new File([u], name, { type: "image/jpeg" }); };
   const EXAMPLES = {
-    direction: () => { fill({ ...NAIROBI, date: "2026-08-10", az: "250", tol: "6", claimed: "16:30", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("Example: typed-in numbers, no photo; the drawing shows what they mean. A shadow measured at 250° in Nairobi, tested against a claimed 16:30.", window.PTC_EXAMPLES.scenes.direction); },
-    length: () => { fill({ lat: "51.5007", lon: "-0.1246", tz: "Europe/London", date: "2026-06-21", h: "1.8", len: "2.4", rtol: "2", claimed: "09:00", place: "London, UK (invented example)" }); run(); exampleNote("Example: typed-in numbers, no photo; the drawing shows what they mean. A 1.8 m object casting a 2.4 m shadow in London on 21 June.", window.PTC_EXAMPLES.scenes.length); },
-    range: () => { fill({ ...NAIROBI, date: "2026-08-01", date2: "2026-08-31", az: "250", tol: "6", claimed: "08:00", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("Example: typed-in numbers, no photo; the drawing shows what they mean. The Nairobi shadow, tested on every day of August.", window.PTC_EXAMPLES.scenes.range); },
+    direction: () => { fill({ ...NAIROBI, date: "2026-08-10", az: "250", tol: "6", claimed: "16:30", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("An invented scene in Nairobi on 10 Aug 2026. Its pole's shadow was found to point 250° (± 6°) by lining the scene up with a map; that number is typed into the check and tested against a claimed 16:30.", window.PTC_EXAMPLES.photo); },
+    length: () => { fill({ lat: "51.5007", lon: "-0.1246", tz: "Europe/London", date: "2026-06-21", h: "1.8", len: "2.4", rtol: "2", claimed: "09:00", place: "London, UK (invented example)" }); run(); exampleNote("An invented scene in London on 21 June 2026. The post is known to be 1.8 m tall and its shadow was measured at 2.4 m on the ground; those numbers are typed into the check and tested against a claimed 09:00.", window.PTC_EXAMPLES.scenes.length); },
+    range: () => { fill({ ...NAIROBI, date: "2026-08-01", date2: "2026-08-31", az: "250", tol: "6", claimed: "08:00", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("The same invented Nairobi scene and its 250° shadow, but the date is unknown, so every day of August is tested against a claimed 08:00.", window.PTC_EXAMPLES.photo); },
     photo: () => openFile(dataUrlFile(window.PTC_EXAMPLES.photo, "example-photo.jpg"), () => {
       useMeta(); fill({ az: "250", tol: "6", place: "Nairobi, Kenya (invented example)" }); run();
-      exampleNote("Example: an invented file says it was taken at 16:31, but a shadow measured at 250° says morning. The image and its metadata are in panel 1; the result is below.", window.PTC_EXAMPLES.photo);
-      $("drop").scrollIntoView({ behavior: "smooth", block: "start" }); }),
+      exampleNote("The same invented Nairobi scene, saved with invented metadata that says it was taken at 16:31. Its metadata is read in panel 1 and its 250° shadow is typed in; both file times are tested.", window.PTC_EXAMPLES.photo);
+      $("out").scrollIntoView({ behavior: "smooth", block: "start" }); }),
     measure: () => setMeasureImage(window.PTC_EXAMPLES.topdown, "Example: an invented straight-down image (a drawing). The points are placed; redraw them to try it.", () => {
       const m = window.PTC_EXAMPLES.measure;
       mPts = { shadow: m.shadow.map((p) => p.slice()), ref: m.ref.map((p) => p.slice()) }; setMode(null);
       fill({ mBearing: m.bearing, mRefLen: m.refLen, mHeight: m.height }); mDraw(); mCompute(); $("mUse").click();
       fill({ ...NAIROBI, date: "2026-08-10", claimed: "08:30", place: "Nairobi, Kenya (invented example)" }); run();
-      exampleNote("Example: the shadow was measured on the invented straight-down image below; the result is under it.", window.PTC_EXAMPLES.topdown);
+      exampleNote("An invented straight-down image. The pole's shadow and a road were measured on it in the panel below, giving the shadow's direction, its length and the sun's height; tested against 08:30.", window.PTC_EXAMPLES.topdown);
       $("measure").scrollIntoView({ behavior: "smooth", block: "start" }); }),
   };
   // Clicking an example runs it in place. Reloading the page with ?demo=... would drop the access token a private
@@ -428,12 +431,12 @@
     fileTimes = []; meta = null; listFileTimes(); $("file").value = ""; $("mFile").value = "";
     $("meta").innerHTML = `<p class="note">The time and place fields from the photo's metadata will appear here.</p>`;
     $("thumb").hidden = true; mImg = null; mPts = { shadow: [], ref: [] }; mLast = null; mDraw(); $("mResult").textContent = "";
-    $("mImgInfo").textContent = "Uses the photo chosen above."; $("out").hidden = true; status("");
+    $("mImgInfo").textContent = "Choose a straight-down image."; lastPhoto = null; $("mUsePhoto").disabled = true; $("out").hidden = true; status("");
   }
   document.querySelectorAll("a[data-demo]").forEach((a) => a.addEventListener("click", (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;      // a new tab: let the link work
     e.preventDefault(); resetAll(); EXAMPLES[a.dataset.demo]();
-    if (!["photo", "measure"].includes(a.dataset.demo)) $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (a.dataset.demo !== "photo" && a.dataset.demo !== "measure") $("out").scrollIntoView({ behavior: "smooth", block: "start" });
   }));
   const demo = new URLSearchParams(location.search).get("demo");
   if (demo !== null && window.PTC_EXAMPLES) (EXAMPLES[demo] || EXAMPLES.direction)();

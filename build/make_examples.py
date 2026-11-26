@@ -1,22 +1,19 @@
 """Invented example images for the page's examples, written into examples.js as data URLs (a private Hugging Face
 Space can't fetch its own files, so they travel inside a plain script).
 
-  python3 build/make_examples.py path/to/osint-visuals/skills/shadow-diagram/scripts/shadow.py [font.ttf] [bold.ttf]   (needs Pillow)
+  python3 build/make_examples.py path/to/osint-visuals/skills/shadow-diagram/scripts/shadow.py   (needs Pillow)
 
 - a "photo" with invented Exif metadata: Nairobi, camera clock 2026-08-10 16:31:05 +03:00, GPS fix at the same moment;
+- a side-on London scene with a post and its shadow, for the shadow-length example;
 - a straight-down scene whose shadow is drawn from the real sun position at 08:30 (UTC+03:00) on 10 Aug 2026 in Nairobi,
   with the image rotated so that north is not at the top.
 Both are drawings, not photographs."""
 import base64, importlib.util, io, json, math, os, sys
 from datetime import datetime, timezone, timedelta
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 spec = importlib.util.spec_from_file_location("shadow", sys.argv[1]); sh = importlib.util.module_from_spec(spec); spec.loader.exec_module(sh)
 LAT, LON = -1.2864, 36.8172
-FONT, BOLD = (sys.argv[2] if len(sys.argv) > 2 else None), (sys.argv[3] if len(sys.argv) > 3 else None)
-def font(n, bold=False):
-    f = BOLD if bold and BOLD else FONT
-    return ImageFont.truetype(f, n) if f else ImageFont.load_default()
 
 def data_url(im, fmt="JPEG", **kw):
     b = io.BytesIO(); im.save(b, fmt, **kw); return f"data:image/jpeg;base64,{base64.b64encode(b.getvalue()).decode()}"
@@ -63,56 +60,21 @@ t.ellipse([base[0] - 7, base[1] - 7, base[0] + 7, base[1] + 7], fill=(210, 210, 
 t.text((14, H2 - 26), "Invented straight-down example (a drawing): the top of the image points 30 deg east of north", fill=(255, 255, 255))
 topdown = data_url(top.filter(ImageFilter.SMOOTH), quality=80)
 
-# ---- 3. diagrams for the examples that use typed-in numbers (drawings that explain the inputs)
-INK, MUTED, SUN, SHADOW = (28, 32, 36), (95, 104, 115), (217, 119, 6), (40, 46, 40)
-def arrow(d, a, b, col, w=4, head=16):
-    d.line([a, b], fill=col, width=w); ang = math.atan2(b[1] - a[1], b[0] - a[0])
-    d.polygon([b, (b[0] - head * math.cos(ang - .45), b[1] - head * math.sin(ang - .45)), (b[0] - head * math.cos(ang + .45), b[1] - head * math.sin(ang + .45))], fill=col)
-def compass_scene(title, lines, banner=None):
-    im = Image.new("RGB", (900, 600), (236, 231, 218)); d = ImageDraw.Draw(im)
-    for i in range(0, 900, 60): d.line([(i, 0), (i, 600)], fill=(226, 220, 205))
-    for i in range(0, 600, 60): d.line([(0, i), (900, i)], fill=(226, 220, 205))
-    c, R = (250, 330), 170
-    d.ellipse([c[0] - R, c[1] - R, c[0] + R, c[1] + R], outline=(190, 182, 165), width=2)
-    for lab, a in (("N", 0), ("E", 90), ("S", 180), ("W", 270)):
-        x, y = c[0] + (R + 24) * math.sin(math.radians(a)), c[1] - (R + 24) * math.cos(math.radians(a))
-        d.text((x, y), lab, font=font(26, True), fill=MUTED, anchor="mm")
-    pt = lambda az, r: (c[0] + r * math.sin(math.radians(az)), c[1] - r * math.cos(math.radians(az)))
-    d.pieslice([c[0] - R, c[1] - R, c[0] + R, c[1] + R], 250 - 90 - 6, 250 - 90 + 6, fill=(210, 203, 186))   # the +-6 deg margin
-    d.line([c, pt(250, R - 10)], fill=SHADOW, width=12)                                                      # the shadow
-    arrow(d, pt(70, 60), pt(70, R - 20), SUN, 5, 20)                                                         # towards the sun
-    d.ellipse([c[0] - 9, c[1] - 9, c[0] + 9, c[1] + 9], fill=(250, 250, 250), outline=INK, width=2)        # the pole, from above
-    sx, sy = pt(250, R * .62); d.text((sx, sy + 34), "shadow 250°", font=font(22, True), fill=INK, anchor="mm")   # below the line
-    tx, ty = pt(70, R - 20); d.text((tx - 6, ty - 26), "to the sun: 70°", font=font(22, True), fill=SUN, anchor="mm")
-    d.text((520, 70), title, font=font(30, True), fill=INK)
-    y = 120
-    for ln in lines: d.text((520, y), ln, font=font(20), fill=INK); y += 32
-    arrow(d, (850, 560), (850, 480), INK, 3, 14); d.text((850, 465), "N", font=font(20, True), fill=INK, anchor="mm")
-    if banner:
-        d.rectangle([0, 0, 900, 44], fill=(15, 118, 110)); d.text((450, 22), banner, font=font(22, True), fill=(255, 255, 255), anchor="mm")
-    d.text((14, 580), "Drawing for an invented example, not a photo · photo-time-check", font=font(15), fill=MUTED)
-    return data_url(im, quality=82)
-direction_img = compass_scene("Nairobi, 10 Aug 2026", ["Seen from above.", "A pole's shadow points 250°", "(west-south-west), ± 6°,", "read by lining the scene", "up with a map.", "", "So the sun was in the", "opposite direction: 70°,", "east-north-east."])
-range_img = compass_scene("Nairobi, August 2026", ["The same shadow: 250° ± 6°.", "", "The date is unknown,", "so every day of August", "is tested.", "", "Claimed time: 08:00."], banner="Which day? Tested every day of August")
-im = Image.new("RGB", (900, 600), (232, 240, 248)); d = ImageDraw.Draw(im)
-gy, x0, px = 470, 560, 110                      # ground level, post position, pixels per metre
-d.rectangle([0, gy, 900, 600], fill=(214, 204, 178))
-d.rectangle([x0 - 7, gy - 1.8 * px, x0 + 7, gy], fill=(80, 80, 86))                                       # the 1.8 m post
-d.rectangle([x0 - 2.4 * px, gy - 3, x0, gy + 7], fill=SHADOW)                                           # its 2.4 m shadow
-p_top, s_tip = (x0, gy - 1.8 * px), (x0 - 2.4 * px, gy)
-d.line([(p_top[0] + 1.2 * 2.4 * px * .55, p_top[1] - 1.2 * 1.8 * px * .55), s_tip], fill=SUN, width=3)        # the sun's ray over the post's top
-d.ellipse([p_top[0] + 1.32 * px - 22, p_top[1] - .99 * px - 22, p_top[0] + 1.32 * px + 22, p_top[1] - .99 * px + 22], fill=(250, 200, 60))
-d.arc([s_tip[0] - 70, s_tip[1] - 70, s_tip[0] + 70, s_tip[1] + 70], -36.87, 0, fill=SUN, width=3)
-d.text((s_tip[0] + 78, s_tip[1] - 26), "36.9°", font=font(22, True), fill=SUN)
-d.text((x0 + 18, gy - 0.9 * px), "1.8 m", font=font(24, True), fill=INK, anchor="lm")
-d.text((x0 - 1.2 * px, gy + 26), "2.4 m shadow", font=font(24, True), fill=INK, anchor="mm")
-d.text((24, 40), "London, 21 June 2026", font=font(30, True), fill=INK)
-for i, ln in enumerate(["Seen from the side. A 1.8 m post casts a 2.4 m shadow.", "Height ÷ length gives the sun's height: about 36.9°.", "The sun is that high twice a day: morning and afternoon."]):
-    d.text((24, 88 + 30 * i), ln, font=font(20), fill=INK)
-d.text((14, 580), "Drawing for an invented example, not a photo · photo-time-check", font=font(15), fill=MUTED)
-length_img = data_url(im, quality=82)
+# ---- 3. the input scene for the shadow-length example (London): a 1.8 m post and its 2.4 m shadow, nothing measured on it
+im = Image.new("RGB", (900, 600)); d = ImageDraw.Draw(im)
+for y in range(400):
+    t = y / 400; d.line([(0, y), (900, y)], fill=(int(140 + 70 * t), int(180 + 50 * t), int(230 + 15 * t)))
+d.rectangle([0, 400, 900, 600], fill=(118, 150, 92))                       # grass
+d.rectangle([0, 470, 900, 600], fill=(170, 170, 165))                      # a paved path
+gy, x0, px = 520, 600, 110                                                  # ground level, post position, pixels per metre
+d.rectangle([x0 - 6, gy - 1.8 * px, x0 + 6, gy], fill=(70, 70, 76))       # the post
+sh = Image.new("L", (900, 600), 0); ImageDraw.Draw(sh).polygon([(x0 - 6, gy - 2), (x0 + 6, gy + 4), (x0 - 2.4 * px + 4, gy + 30), (x0 - 2.4 * px - 6, gy + 22)], fill=120)
+im.paste((60, 60, 55), mask=sh.filter(ImageFilter.GaussianBlur(1.5)))      # its shadow on the path: darker ground, soft edge
+d = ImageDraw.Draw(im); d.rectangle([x0 - 6, gy - 1.8 * px, x0 + 6, gy], fill=(70, 70, 76))   # the post, drawn over its shadow
+d.text((14, 580), "Invented example image (a drawing, not a photo) - photo-time-check", fill=(255, 255, 255))
+length_scene = data_url(im, quality=80)
 
-EX = {"photo": photo, "topdown": topdown, "scenes": {"direction": direction_img, "length": length_img, "range": range_img},
+EX = {"photo": photo, "topdown": topdown, "scenes": {"length": length_scene},
       "measure": {"shadow": [list(base), [round(tip[0], 1), round(tip[1], 1)]], "ref": [[round(r0[0], 1), round(r0[1], 1)], [round(r1[0], 1), round(r1[1], 1)]],
                   "bearing": road_bearing, "refLen": road_len, "height": height,
                   "truth": {"time": "08:30", "shadow_az": round(shadow_az, 2), "sun_el": round(el, 2), "shadow_m": round(shadow_m, 2)}}}
