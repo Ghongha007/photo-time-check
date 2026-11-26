@@ -68,12 +68,13 @@
     $("fromFile").textContent = fileTimes.length ? `Also tested: ${fileTimes.map((t) => t.label.replace(/^Camera/, "the camera")).join(" and ")} from the photo's metadata, at the moment the file records.`
       : "Times in the photo's metadata are tested automatically when a photo has them.";
   }
-  function openFile(file) {
+  function openFile(file, onDone) {
     if (!file) return;
     const r = new FileReader();
     r.onload = () => {
       showMeta(E.readMeta(r.result), file.name);
       const t = $("thumb"); if (/^image\//.test(file.type)) { const u = URL.createObjectURL(file); t.src = u; t.hidden = false; setMeasureImage(u, "Uses the photo chosen above."); } else t.hidden = true;
+      if (onDone) onDone();
     };
     r.onerror = () => status("Couldn't read this file.", "err");
     r.readAsArrayBuffer(file);
@@ -98,9 +99,9 @@
   // ---- measuring a shadow on a straight-down image
   let mImg = null, mMode = null, mPts = { shadow: [], ref: [] }, mLast = null;
   const mc = $("mCanvas"), mx = mc.getContext("2d");
-  function setMeasureImage(url, info) {
+  function setMeasureImage(url, info, onReady) {
     const im = new Image();
-    im.onload = () => { mImg = im; mPts = { shadow: [], ref: [] }; $("mImgInfo").textContent = info; setMode("shadow"); mDraw(); mCompute(); };
+    im.onload = () => { mImg = im; mPts = { shadow: [], ref: [] }; $("mImgInfo").textContent = info; setMode("shadow"); mDraw(); mCompute(); if (onReady) onReady(); };
     im.onerror = () => { $("mImgInfo").textContent = "Couldn't open that image."; };
     im.src = url;
   }
@@ -395,11 +396,27 @@
   }
   $("link").addEventListener("focus", (e) => e.target.select());
 
-  // ---- start: a shared link, or the example
-  if (/[?&]demo\b/.test(location.search)) {
-    loadState("lat=-1.2864&lon=36.8172&date=2026-08-10&tz=%2B03:00&az=250&tol=6&t=16:30&place=Nairobi, Kenya (invented example)");
-    run();
-  } else if (location.hash.length > 1 && loadState(location.hash.slice(1))) run();
+  // ---- start: a shared link, or one of the examples (all invented; the images are drawings in examples.js)
+  const fill = (o) => { for (const [id, v] of Object.entries(o)) $(id).value = v; };
+  const NAIROBI = { lat: "-1.2864", lon: "36.8172", tz: "+03:00" };
+  const dataUrlFile = (url, name) => { const b = atob(url.split(",")[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new File([u], name, { type: "image/jpeg" }); };
+  const EXAMPLES = {
+    direction: () => { fill({ ...NAIROBI, date: "2026-08-10", az: "250", tol: "6", claimed: "16:30", place: "Nairobi, Kenya (invented example)" }); run(); },
+    length: () => { fill({ lat: "51.5007", lon: "-0.1246", tz: "Europe/London", date: "2026-06-21", h: "1.8", len: "2.4", rtol: "2", claimed: "09:00", place: "London, UK (invented example)" }); run(); },
+    range: () => { fill({ ...NAIROBI, date: "2026-08-01", date2: "2026-08-31", az: "250", tol: "6", claimed: "08:00", place: "Nairobi, Kenya (invented example)" }); run(); },
+    photo: () => openFile(dataUrlFile(window.PTC_EXAMPLES.photo, "example-photo.jpg"), () => {
+      useMeta(); fill({ az: "250", tol: "6", place: "Nairobi, Kenya (invented example)" }); run();
+      status("Example: an invented file says it was taken at 16:31, but a shadow measured at 250° says morning.", "ok"); }),
+    measure: () => setMeasureImage(window.PTC_EXAMPLES.topdown, "Example: an invented straight-down image (a drawing). The points are placed; redraw them to try it.", () => {
+      const m = window.PTC_EXAMPLES.measure;
+      mPts = { shadow: m.shadow.map((p) => p.slice()), ref: m.ref.map((p) => p.slice()) }; setMode(null);
+      fill({ mBearing: m.bearing, mRefLen: m.refLen, mHeight: m.height }); mDraw(); mCompute(); $("mUse").click();
+      fill({ ...NAIROBI, date: "2026-08-10", claimed: "08:30", place: "Nairobi, Kenya (invented example)" }); run();
+      $("measure").scrollIntoView({ block: "start" }); }),
+  };
+  const demo = new URLSearchParams(location.search).get("demo");
+  if (demo !== null && window.PTC_EXAMPLES) (EXAMPLES[demo] || EXAMPLES.direction)();
+  else if (location.hash.length > 1 && loadState(location.hash.slice(1))) run();
 
   window.__PTC_TEST = { parseWhere, readForm, run };
 })();

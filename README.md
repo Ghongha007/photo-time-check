@@ -4,8 +4,15 @@ When could this photo have been taken? Compare **what the file says** (its camer
 the shadows say** (where the sun must have been), and test a claimed time against both.
 
 **Try it in your browser:** [huggingface.co/spaces/Ghongha007/photo-time-check](https://huggingface.co/spaces/Ghongha007/photo-time-check).
-The photo is read in your browser and not uploaded anywhere. [This link](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo)
-runs an invented example.
+The photo is read in your browser and not uploaded anywhere.
+
+**Examples** (all invented; the images are drawings): [shadow direction](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=direction) ·
+[shadow length](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=length) ·
+[a photo with metadata](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=photo) ·
+[measuring on a straight-down image](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=measure) ·
+[a range of dates](https://huggingface.co/spaces/Ghongha007/photo-time-check?demo=range).
+The straight-down example is drawn from the real sun position at 08:30 on 10 August 2026 in Nairobi, so measuring it
+should give back that time.
 
 > **This tests a time; it doesn't prove one.** Metadata can be wrong, edited or removed, and most social media strip
 > it. A shadow check is only as good as the place, the date and your measurement of the shadow.
@@ -84,7 +91,7 @@ The tests compare the sun positions with the Python shadow-diagram script, check
 check the times that fit a known example, date ranges, and the direction measured on a straight-down image, and run the metadata reader on JPEG, PNG, WebP and big-endian files,
 on a file with no metadata, on 3,000 randomly damaged or cut-short copies, and on a file with HTML hidden in its
 fields, which must be escaped for display. The test files contain invented metadata only.
-`build/` has the scripts that make them.
+`build/` has the scripts that make them and the example images (`build/make_examples.py` writes `examples.js`).
 
 ## Licence
 

@@ -19,6 +19,9 @@
       shadow. Say what you measured and how sure you are.</p>
     <p class="private"><b>Your photo stays on your computer.</b> The page reads the file in this browser tab and sends
       it nowhere: the page makes no network requests while you use it.</p>
+    <p class="examples"><b>Examples</b> (all invented): <a href="?demo=direction">shadow direction</a> ·
+      <a href="?demo=length">shadow length</a> · <a href="?demo=photo">a photo with metadata</a> ·
+      <a href="?demo=measure">measuring on a straight-down image</a> · <a href="?demo=range">a range of dates</a></p>
   </header>
 
   <section class="grid">
@@ -76,8 +79,7 @@
         <label>Claimed local time (optional) <input id="claimed" type="time"></label>
         <p class="note" id="fromFile">Times in the photo's metadata are tested automatically when a photo has them.</p>
       </fieldset>
-      <div class="row"><button class="primary" type="submit" id="go">Check</button>
-        <a href="?demo" id="demoLink">Try an example</a></div>
+      <div class="row"><button class="primary" type="submit" id="go">Check</button></div>
       <p id="status" class="status" role="status"></p>
     </form>
   </section>
@@ -158,6 +160,7 @@
 </main>
 <script src="sun.js"></script>
 <script src="exif.js"></script>
+<script src="examples.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

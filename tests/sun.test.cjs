@@ -79,3 +79,13 @@ test("measuring on a straight-down image", () => {
   assert.ok(m.margin >= 2 && m.margin <= 3, String(m.margin));
   assert.ok(S.measureOnImage([[0, 0], [20, 0]], [[0, 0], [0, -20]], 0).margin > 20, "short lines give a wide margin");
 });
+
+test("the straight-down example gives back the time it was drawn for", () => {
+  require(path.join(__dirname, "..", "examples.js")); const m = globalThis.PTC_EXAMPLES.measure;
+  const r = S.measureOnImage(m.shadow, m.ref, m.bearing);
+  assert.ok(S.angleDiff(r.az, m.truth.shadow_az) < 0.2, `${r.az} vs ${m.truth.shadow_az}`);
+  const shadowM = r.shadowPx * m.refLen / r.refPx, el = Math.atan2(m.height, shadowM) * 180 / Math.PI;
+  assert.ok(Math.abs(el - m.truth.sun_el) < 0.2, `${el} vs ${m.truth.sun_el}`);
+  const q = { lat: -1.2864, lon: 36.8172, date: "2026-08-10", tz: "+03:00", shadowAz: r.az, tolerance: r.margin, elev: el, ratioTolerance: 3 };
+  assert.ok(S.checkTime(q, 8 * 60 + 30).fits);
+});

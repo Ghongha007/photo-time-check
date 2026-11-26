@@ -96,3 +96,4 @@ input.wide { width: 100%; display: block; margin-top: 2px; }
 .filebtn:focus-within { outline: 2px solid var(--accent); }
 .mresult { font-weight: 600; }
 table.days { border-collapse: collapse; font-size: .88rem; margin-top: 6px; } table.days td { padding: 2px 12px 2px 0; border-bottom: 1px solid var(--line); }
+.examples { font-size: .95rem; }
