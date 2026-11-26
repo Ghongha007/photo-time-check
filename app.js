@@ -223,7 +223,7 @@
   }
 
   function run(e) {
-    if (e) e.preventDefault();
+    if (e) { e.preventDefault(); $("exNote").hidden = true; }        // the user's own check: no longer the example
     const { q, errs } = readForm();
     if (errs.length) { status("Please give " + errs.join("; ") + ".", "err"); return; }
     const day = S.analyseDay(q);
@@ -401,22 +401,26 @@
   const NAIROBI = { lat: "-1.2864", lon: "36.8172", tz: "+03:00" };
   const dataUrlFile = (url, name) => { const b = atob(url.split(",")[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new File([u], name, { type: "image/jpeg" }); };
   const EXAMPLES = {
-    direction: () => { fill({ ...NAIROBI, date: "2026-08-10", az: "250", tol: "6", claimed: "16:30", place: "Nairobi, Kenya (invented example)" }); run(); },
-    length: () => { fill({ lat: "51.5007", lon: "-0.1246", tz: "Europe/London", date: "2026-06-21", h: "1.8", len: "2.4", rtol: "2", claimed: "09:00", place: "London, UK (invented example)" }); run(); },
-    range: () => { fill({ ...NAIROBI, date: "2026-08-01", date2: "2026-08-31", az: "250", tol: "6", claimed: "08:00", place: "Nairobi, Kenya (invented example)" }); run(); },
+    direction: () => { fill({ ...NAIROBI, date: "2026-08-10", az: "250", tol: "6", claimed: "16:30", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("Example: typed-in numbers only (no image). A shadow measured at 250° in Nairobi, tested against a claimed 16:30.", "ok"); },
+    length: () => { fill({ lat: "51.5007", lon: "-0.1246", tz: "Europe/London", date: "2026-06-21", h: "1.8", len: "2.4", rtol: "2", claimed: "09:00", place: "London, UK (invented example)" }); run(); exampleNote("Example: typed-in numbers only (no image). A 1.8 m object casting a 2.4 m shadow in London on 21 June.", "ok"); },
+    range: () => { fill({ ...NAIROBI, date: "2026-08-01", date2: "2026-08-31", az: "250", tol: "6", claimed: "08:00", place: "Nairobi, Kenya (invented example)" }); run(); exampleNote("Example: typed-in numbers only (no image). The Nairobi shadow, tested on every day of August.", "ok"); },
     photo: () => openFile(dataUrlFile(window.PTC_EXAMPLES.photo, "example-photo.jpg"), () => {
       useMeta(); fill({ az: "250", tol: "6", place: "Nairobi, Kenya (invented example)" }); run();
-      status("Example: an invented file says it was taken at 16:31, but a shadow measured at 250° says morning.", "ok"); }),
+      exampleNote("Example: an invented file says it was taken at 16:31, but a shadow measured at 250° says morning. The image and its metadata are in panel 1; the result is below.", "ok");
+      $("drop").scrollIntoView({ behavior: "smooth", block: "start" }); }),
     measure: () => setMeasureImage(window.PTC_EXAMPLES.topdown, "Example: an invented straight-down image (a drawing). The points are placed; redraw them to try it.", () => {
       const m = window.PTC_EXAMPLES.measure;
       mPts = { shadow: m.shadow.map((p) => p.slice()), ref: m.ref.map((p) => p.slice()) }; setMode(null);
       fill({ mBearing: m.bearing, mRefLen: m.refLen, mHeight: m.height }); mDraw(); mCompute(); $("mUse").click();
       fill({ ...NAIROBI, date: "2026-08-10", claimed: "08:30", place: "Nairobi, Kenya (invented example)" }); run();
-      $("measure").scrollIntoView({ block: "start" }); }),
+      exampleNote("Example: the shadow was measured on the invented straight-down image below; the result is under it.", "ok");
+      $("measure").scrollIntoView({ behavior: "smooth", block: "start" }); }),
   };
   // Clicking an example runs it in place. Reloading the page with ?demo=... would drop the access token a private
   // Hugging Face Space keeps in the address, so the links are only used when opened in a new tab.
+  function exampleNote(t) { status(t, "ok"); $("exNote").textContent = t; $("exNote").hidden = false; }
   function resetAll() {
+    $("exNote").hidden = true;
     $("form").reset(); $("tol").value = 5; $("rtol").value = 2; $("where").value = "";
     ["mBearing", "mRefLen", "mHeight"].forEach((id) => ($(id).value = ""));
     fileTimes = []; meta = null; listFileTimes(); $("file").value = ""; $("mFile").value = "";
@@ -427,7 +431,7 @@
   document.querySelectorAll("a[data-demo]").forEach((a) => a.addEventListener("click", (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;      // a new tab: let the link work
     e.preventDefault(); resetAll(); EXAMPLES[a.dataset.demo]();
-    if (a.dataset.demo !== "measure") $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!["photo", "measure"].includes(a.dataset.demo)) $("out").scrollIntoView({ behavior: "smooth", block: "start" });
   }));
   const demo = new URLSearchParams(location.search).get("demo");
   if (demo !== null && window.PTC_EXAMPLES) (EXAMPLES[demo] || EXAMPLES.direction)();
