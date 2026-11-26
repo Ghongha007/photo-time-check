@@ -414,6 +414,21 @@
       fill({ ...NAIROBI, date: "2026-08-10", claimed: "08:30", place: "Nairobi, Kenya (invented example)" }); run();
       $("measure").scrollIntoView({ block: "start" }); }),
   };
+  // Clicking an example runs it in place. Reloading the page with ?demo=... would drop the access token a private
+  // Hugging Face Space keeps in the address, so the links are only used when opened in a new tab.
+  function resetAll() {
+    $("form").reset(); $("tol").value = 5; $("rtol").value = 2; $("where").value = "";
+    ["mBearing", "mRefLen", "mHeight"].forEach((id) => ($(id).value = ""));
+    fileTimes = []; meta = null; listFileTimes(); $("file").value = ""; $("mFile").value = "";
+    $("meta").innerHTML = `<p class="note">The time and place fields from the photo's metadata will appear here.</p>`;
+    $("thumb").hidden = true; mImg = null; mPts = { shadow: [], ref: [] }; mLast = null; mDraw(); $("mResult").textContent = "";
+    $("mImgInfo").textContent = "Uses the photo chosen above."; $("out").hidden = true; status("");
+  }
+  document.querySelectorAll("a[data-demo]").forEach((a) => a.addEventListener("click", (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;      // a new tab: let the link work
+    e.preventDefault(); resetAll(); EXAMPLES[a.dataset.demo]();
+    if (a.dataset.demo !== "measure") $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
   const demo = new URLSearchParams(location.search).get("demo");
   if (demo !== null && window.PTC_EXAMPLES) (EXAMPLES[demo] || EXAMPLES.direction)();
   else if (location.hash.length > 1 && loadState(location.hash.slice(1))) run();
