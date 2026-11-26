@@ -1,0 +1,60 @@
+// node --test tests/   The sun maths and time zone handling, without a browser.
+const test = require("node:test"), assert = require("node:assert"), path = require("node:path");
+require(path.join(__dirname, "..", "sun.js")); const S = globalThis.SUN;
+const ref = require("./sun_reference.json");
+
+test("sun position matches the Python shadow-diagram script", () => {
+  let worst = 0;
+  for (const [lat, lon, ms, az, el] of ref) {
+    const p = S.sunPosition(lat, lon, ms);
+    worst = Math.max(worst, Math.abs(p.el - el), Math.abs(el) < 85 ? S.angleDiff(p.az, az) : 0);   // azimuth is undefined straight up or down
+  }
+  assert.ok(worst < 1e-6, `largest difference ${worst} degrees`);
+});
+
+test("offsets and zone names", () => {
+  assert.strictEqual(S.parseOffset("+03:00"), 180); assert.strictEqual(S.parseOffset("-05:30"), -330);
+  assert.strictEqual(S.parseOffset("+4:75"), null); assert.strictEqual(S.parseOffset("+15:00"), null);
+  assert.strictEqual(S.zoneOffset("Africa/Nairobi", Date.UTC(2026, 7, 10)), 180);
+  assert.strictEqual(S.zoneOffset("Europe/London", Date.UTC(2026, 0, 10)), 0);
+  assert.strictEqual(S.zoneOffset("Europe/London", Date.UTC(2026, 6, 10)), 60);
+  assert.strictEqual(S.zoneOffset("Asia/Kathmandu", Date.UTC(2026, 6, 10)), 345);
+  assert.strictEqual(S.zoneOffset("Not/AZone", Date.UTC(2026, 6, 10)), null);
+});
+
+test("local time to UTC, including a daylight-saving day", () => {
+  assert.strictEqual(S.localToUtc("2026-08-10", 16 * 60 + 30, "+03:00"), Date.UTC(2026, 7, 10, 13, 30));
+  assert.strictEqual(S.localToUtc("2026-03-29", 12 * 60, "Europe/London"), Date.UTC(2026, 2, 29, 11, 0));   // after clocks go forward
+  assert.strictEqual(S.localToUtc("2026-03-29", 0, "Europe/London"), Date.UTC(2026, 2, 29, 0, 0));
+});
+
+test("windows: the osint-visuals Nairobi example", () => {
+  const q = { lat: -1.2864, lon: 36.8172, date: "2026-08-10", tz: "+03:00", shadowAz: 250, tolerance: 6, elev: null, ratioTolerance: 2 };
+  const d = S.analyseDay(q);
+  assert.ok(d.windows.length >= 1);
+  for (const w of d.windows) for (const m of [w.from, w.to]) assert.ok(S.checkTime(q, m).fits);
+  assert.ok(!S.checkTime(q, d.windows[0].from - 2).fits || !S.checkTime(q, d.windows[0].to + 2).fits);
+  // a shadow pointing west-south-west means the sun is in the east-north-east: morning
+  assert.ok(d.windows.every((w) => w.to < 12 * 60), JSON.stringify(d.windows.map((w) => [S.hm(w.from), S.hm(w.to)])));
+});
+
+test("height and shadow length fix the sun's elevation", () => {
+  const q = { lat: 51.5, lon: -0.12, date: "2026-06-21", tz: "Europe/London", shadowAz: null, tolerance: 5, elev: 45, ratioTolerance: 1 };
+  const d = S.analyseDay(q);
+  assert.strictEqual(d.windows.length, 2, "length alone fits once in the morning and once in the afternoon");
+});
+
+test("clock display and clock-change days", () => {
+  assert.strictEqual(S.hm(16 * 60 + 59 + 40 / 60), "16:59"); assert.strictEqual(S.hm(23 * 60 + 59.75), "23:59"); assert.strictEqual(S.hm(600), "10:00");
+  assert.strictEqual(S.localStatus("2026-03-08", 150, "America/New_York"), "missing");   // 02:30 skipped
+  assert.strictEqual(S.localStatus("2026-11-01", 90, "America/New_York"), "twice");     // 01:30 happens twice
+  assert.strictEqual(S.localStatus("2026-06-01", 600, "Europe/Berlin"), "");
+  assert.strictEqual(S.localStatus("2026-06-01", 600, "+03:00"), "");
+});
+
+test("the sun at the horizon counts as up (refraction)", () => {
+  const q = { lat: -1.2864, lon: 36.8172, date: "2026-08-10", tz: "+03:00", shadowAz: 250, tolerance: 6, elev: null, ratioTolerance: 2 };
+  const first = S.analyseDay(q).windows[0];
+  assert.ok(first.el1 < 0 && first.el1 > S.HORIZON, `window starts at ${first.el1}°`);
+  assert.strictEqual(S.checkInstant(q, Date.UTC(2026, 7, 10, 1, 0)).fits, false);   // 04:00 local: night
+});
